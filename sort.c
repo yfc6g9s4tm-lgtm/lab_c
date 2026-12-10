@@ -1,75 +1,212 @@
-#include <stdlib.h>
-#include "sort.h"
 
-/* Сортировка прямым включением (сортировка вставками). */
-void insertion_sort(int array[], int size) {
-    for (int i = 1; i < size; i++) {
-        int key = array[i]; // key число которое нужно вставить, i позиция текущего элемента, j позиция элемента слева от него//
-        int j = i - 1;
+#include <stdio.h>  
+#include <stdlib.h> 
+#include "sort.h"  
 
-        while (j >= 0 && array[j] > key) {// цикл идет, сдвинает элементы вправо, если они больше key//
+// Вспомогательная функция сортировки вставками
+// Она вставляет один узел в правильное место отсортированного списка
+Node *insert_node(Node *sorted, Node *node) {
 
-            array[j + 1] = array[j]; // число ставится на место куда надо//
-            j--;
+    // Проверяем, пуст ли отсортированный список
+    // Или нужно ли поставить новый узел в самое начало
+    if (sorted == NULL || node->data < sorted->data) {
+
+        // Новый узел указывает на прежнее начало списка
+        node->next = sorted;
+
+        // Возвращаем новый узел как начало списка
+        return node;
+    }
+
+    // Начинаем поиск подходящего места с начала списка
+    Node *current = sorted;
+
+    // Идём по списку, пока следующий элемент меньше или равен новому
+    while (current->next != NULL &&
+           current->next->data <= node->data) {
+
+        // Переходим к следующему элементу
+        current = current->next;
+    }
+
+    // Вставляем новый узел после найденного элемента
+    node->next = current->next;
+
+    // Связываем предыдущий элемент с новым узлом
+    current->next = node;
+
+    // Возвращаем начало отсортированного списка
+    return sorted;
+}
+
+// Сортировка вставками для односвязного списка
+void insertion_sort(Stack *stack) {
+
+    // Создаём начало нового отсортированного списка
+    Node *sorted = NULL;
+
+    // Получаем первый элемент исходного списка
+    Node *current = stack->top;
+
+    // Перебираем исходный список до конца
+    while (current != NULL) {
+
+        // Сохраняем адрес следующего элемента
+        Node *next = current->next;
+
+        // Временно отделяем текущий узел от исходного списка
+        current->next = NULL;
+
+        // Вставляем текущий узел в отсортированную часть
+        sorted = insert_node(sorted, current);
+
+        // Переходим к следующему узлу исходного списка
+        current = next;
+    }
+
+    // Обновляем верхушку стека
+    // Теперь она указывает на начало отсортированного списка
+    stack->top = sorted;
+}
+
+// Разделяем список на две примерно равные части
+Node *split_list(Node *head) {
+
+    // Если список пустой или содержит один элемент,
+    // разделять его не требуется
+    if (head == NULL || head->next == NULL) {
+        return NULL;
+    }
+
+    // Медленный указатель перемещается на один узел
+    Node *slow = head;
+
+    // Быстрый указатель перемещается на два узла
+    Node *fast = head->next;
+
+    // Продолжаем движение, пока быстрый указатель не достиг конца
+    while (fast != NULL && fast->next != NULL) {
+
+        // Медленный указатель делает один шаг
+        slow = slow->next;
+
+        // Быстрый указатель делает два шага
+        fast = fast->next->next;
+    }
+
+    // Запоминаем начало второй части списка
+    Node *second = slow->next;
+
+    // Разрываем связь между первой и второй частями
+    slow->next = NULL;
+
+    // Возвращаем начало второй части
+    return second;
+}
+
+// Объединяем два уже отсортированных списка
+Node *merge_lists(Node *left, Node *right) {
+
+    // Создаём начало результирующего списка
+    Node *result = NULL;
+
+    // Создаём указатель на последний элемент результата
+    Node *tail = NULL;
+
+    // Продолжаем, пока в обоих списках есть элементы
+    while (left != NULL && right != NULL) {
+
+        // Выбираем меньший элемент из двух списков
+        Node *selected;
+
+        // Если левое число меньше или равно правому
+        if (left->data <= right->data) {
+
+            // Выбираем узел из левого списка
+            selected = left;
+
+            // Переходим к следующему узлу левого списка
+            left = left->next;
+
+        } else {
+
+            // Выбираем узел из правого списка
+            selected = right;
+
+            // Переходим к следующему узлу правого списка
+            right = right->next;
         }
 
-        array[j + 1] = key;
+        // Отсоединяем выбранный узел от прежней связи
+        selected->next = NULL;
+
+        // Если результат пока пустой
+        if (result == NULL) {
+
+            // Выбранный узел становится первым
+            result = selected;
+
+            // Он же становится последним
+            tail = selected;
+
+        } else {
+
+            // Добавляем выбранный узел после последнего
+            tail->next = selected;
+
+            // Обновляем указатель на последний элемент
+            tail = selected;
+        }
     }
+
+    // Если в левом списке остались элементы
+    if (left != NULL) {
+
+        // Добавляем оставшуюся часть к результату
+        tail->next = left;
+
+    // Если остались элементы в правом списке
+    } else if (right != NULL) {
+
+        // Добавляем оставшуюся часть к результату
+        tail->next = right;
+    }
+
+    // Возвращаем начало объединённого списка
+    return result;
 }
 
-/* Слияние двух уже отсортированных частей массива. */
-static void merge(int array[], int left, int middle, int right) {
-    int left_size = middle - left + 1;
-    int right_size = right - middle;
+// Рекурсивная сортировка слиянием
+Node *merge_sort_recursive(Node *head) {
 
-    int *left_array = malloc(left_size * sizeof(int));
-    int *right_array = malloc(right_size * sizeof(int));
+    // Если список пустой или содержит один элемент,
+    // он уже отсортирован
+    if (head == NULL || head->next == NULL) {
+        return head;
+    }
 
-    if (left_array == NULL || right_array == NULL) {
-        free(left_array);
-        free(right_array);
+    // Разделяем список и получаем начало второй части
+    Node *second = split_list(head);
+
+    // Рекурсивно сортируем первую часть
+    Node *left = merge_sort_recursive(head);
+
+    // Рекурсивно сортируем вторую часть
+    Node *right = merge_sort_recursive(second);
+
+    // Объединяем две отсортированные части
+    return merge_lists(left, right);
+}
+
+// Главная функция сортировки слиянием
+void merge_sort(Stack *stack) {
+
+    // Проверяем, существует ли стек
+    if (stack == NULL) {
         return;
     }
 
-    for (int i = 0; i < left_size; i++)
-        left_array[i] = array[left + i];
-
-    for (int i = 0; i < right_size; i++)
-        right_array[i] = array[middle + 1 + i];
-
-    int i = 0;
-    int j = 0;
-    int k = left;
-
-    while (i < left_size && j < right_size) {
-        if (left_array[i] <= right_array[j])
-            array[k++] = left_array[i++];
-        else
-            array[k++] = right_array[j++];
-    }
-
-    while (i < left_size)
-        array[k++] = left_array[i++];
-
-    while (j < right_size)
-        array[k++] = right_array[j++];
-
-    free(left_array);
-    free(right_array);
+    // Сортируем список и обновляем его верхушку
+    stack->top = merge_sort_recursive(stack->top);
 }
 
-static void merge_sort_recursive(int array[], int left, int right) {
-    if (left >= right)
-        return;
-
-    int middle = left + (right - left) / 2;
-
-    merge_sort_recursive(array, left, middle);
-    merge_sort_recursive(array, middle + 1, right);
-    merge(array, left, middle, right);
-}
-
-void merge_sort(int array[], int size) {
-    if (size > 1)
-        merge_sort_recursive(array, 0, size - 1);
-}

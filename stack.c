@@ -1,39 +1,92 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include "stack.h"
 
+#include <stdio.h>  
+#include <stdlib.h> 
+#include "stack.h"  
+
+// Создаём пустой стек
 void stack_init(Stack *stack) {
-    stack->size = 0;
-    stack->capacity = 10;
-    stack->data = malloc(stack->capacity * sizeof(int));
 
-    if (stack->data == NULL) {
-        printf("Ошибка выделения памяти.\n");
-        exit(1);
-    }
+    // В начале стек не содержит элементов
+    stack->top = NULL;
+
+    // Устанавливаем количество элементов равным нулю
+    stack->size = 0;
 }
 
-void stack_push(Stack *stack, int value) {
-    if (stack->size == stack->capacity) {
-        stack->capacity *= 2;
-        int *new_data = realloc(stack->data, stack->capacity * sizeof(int));
+// Добавляем новое число в верхушку стека, когда добавляем число
+void stack_push(Stack *stack, int value) { //Stack *stack куда добавляем число
 
-        if (new_data == NULL) {
-            printf("Ошибка выделения памяти.\n");
-            free(stack->data);
-            exit(1);
-        }
+    // Выделяем память для нового элемента списка
+    Node *new_node = malloc(sizeof(Node));
 
-        stack->data = new_data;
+    // Проверяем, удалось ли выделить память
+    if (new_node == NULL) {
+
+        // Выводим сообщение об ошибке
+        printf("Ошибка выделения памяти.\n");
+
+        // Завершаем программу с кодом ошибки
+        exit(1);
     }
 
-    stack->data[stack->size] = value;
+    // Записываем переданное число в новый элемент
+    new_node->data = value;
+
+    // Связываем новый элемент с прежней верхушкой стека
+    new_node->next = stack->top;
+
+    // Обновляем верхушку: теперь новый элемент находится сверху
+    stack->top = new_node;
+
+    // Увеличиваем количество элементов на один
     stack->size++;
 }
 
+// Извлекаем верхний элемент стека
+int stack_pop(Stack *stack, int *value) {
+
+    // Проверяем, пуст ли стек
+    if (stack->top == NULL) {
+
+        // Возвращаем 0, потому что извлекать нечего
+        return 0;
+    }
+
+    // Сохраняем адрес верхнего элемента во временный указатель
+    Node *temp = stack->top;
+
+    // Передаём значение верхнего элемента через указатель value
+    *value = temp->data;
+
+    // Перемещаем верхушку на следующий элемент
+    stack->top = temp->next;
+
+    // Освобождаем память удалённого элемента
+    free(temp);
+
+    // Уменьшаем количество элементов на один
+    stack->size--;
+
+    // Возвращаем 1, потому что извлечение прошло успешно
+    return 1;
+}
+
+// Полностью очищаем стек и освобождаем память
 void stack_free(Stack *stack) {
-    free(stack->data);
-    stack->data = NULL;
+
+    // Создаём переменную для временного хранения извлекаемого числа
+    int value;
+
+    // Извлекаем элементы, пока стек не станет пустым
+    while (stack_pop(stack, &value)) {
+
+        // Дополнительные действия внутри цикла не нужны
+        // Память каждого элемента освобождается в stack_pop()
+    }
+
+    // На всякий случай устанавливаем пустую верхушку
+    stack->top = NULL;
+
+    // Устанавливаем количество элементов равным нулю
     stack->size = 0;
-    stack->capacity = 0;
 }

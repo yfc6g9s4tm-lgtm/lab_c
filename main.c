@@ -1,152 +1,209 @@
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include "stack.h"
-#include "sort.h"
-#include "fileio.h"
-#include "benchmark.h"
 
-#define INPUT_FILE "input.txt"
-#define SORTED_FILE "sorted.txt"
+#include <stdio.h>      
+#include <stdlib.h>     
+#include <string.h>     
+#include <limits.h>     
 
-static void print_array(const char *message, const int array[], int size) {
+#include "stack.h"      
+#include "sort.h"       
+#include "fileio.h"     
+#include "benchmark.h"  
+#define INPUT_FILE "input.txt"   
+#define SORTED_FILE "sorted.txt" 
+
+// Выводим все числа, которые хранятся в стеке
+void print_stack(char *message, Stack *stack) {
+    // Выводим переданное сообщение
     printf("%s", message);
-    for (int i = 0; i < size; i++)
-        printf("%d ", array[i]);
+
+    // Создаём указатель на верхний элемент списка
+    Node *current = stack->top;
+
+    // Перебираем элементы, пока не дойдём до конца списка
+    while (current != NULL) {
+        // Выводим значение текущего элемента
+        printf("%d ", current->data);
+
+        // Переходим к следующему элементу списка
+        current = current->next;
+    }
+
+    // Переходим  новую строку после вывода чисел
     printf("\n");
 }
 
-static int read_from_keyboard(int **array, int *size) {
+// Считываем числа, которые вводит пользователь с клавиатуры
+int read_from_keyboard(Stack *stack) {
+    // Создаём буфер для одной введённой строки
     char line[10000];
 
+    // Просим пользователя ввести числа через пробел
     printf("Введите целые числа через пробел:\n");
 
-    if (fgets(line, sizeof(line), stdin) == NULL)
+    // Считываем строку из стандартного ввода
+    if (fgets(line, sizeof(line), stdin) == NULL) {
+        // Если строку не удалось прочитать, возвращаем ошибку
         return 0;
+    }
 
-    int capacity = 10;
-    int count = 0;
-    int *numbers = malloc(capacity * sizeof(int));
-
-    if (numbers == NULL)
-        return 0;
-
+    // Получаем первое число из строки
     char *token = strtok(line, " \t\n");
 
+    // Обрабатываем все найденные числа по очереди
     while (token != NULL) {
+        // Создаём указатель для определения конца преобразования
         char *end;
+
+        // Преобразуем текстовое значение в тип long
         long value = strtol(token, &end, 10);
 
-        if (*end != '\0') {
-            printf("Ошибка: '%s' не является целым числом.\n", token);
-            free(numbers);
+        // Проверяем, удалось ли преобразование и нет ли лишних символов
+        if (end == token || *end != '\0' ||
+            value < INT_MIN || value > INT_MAX) {
+            // Сообщаем, что введённое значение некорректно
+            printf("Ошибка: '%s' не является целым числом\n", token);
+
+            // Возвращаем сообщение об ошибке
             return 0;
         }
 
-        if (count == capacity) {
-            capacity *= 2;
-            int *new_numbers = realloc(numbers, capacity * sizeof(int));
-            if (new_numbers == NULL) {
-                free(numbers);
-                return 0;
-            }
-            numbers = new_numbers;
-        }
+        // Добавляем число в верхушку стека
+        stack_push(stack, (int)value);
 
-        numbers[count++] = (int)value;
+        // Получаем следующее число из строки
         token = strtok(NULL, " \t\n");
     }
 
-    if (count == 0) {
-        free(numbers);
-        printf("Вы не ввели числа.\n");
+    // Проверяем, был ли введён хотя бы один элемент
+    if (stack->size == 0) {
+        // Сообщаем, что пользователь не ввёл числа
+        printf("Вы не ввели числа\n");
+
+        // Возвращаем ошибку
         return 0;
     }
 
-    *array = numbers;
-    *size = count;
+    // Возвращаем 1, если ввод прошёл успешно
     return 1;
 }
 
-static void process_numbers(const int *numbers, int size,
-                            const char *sorted_filename) {
-    /* Создаём стек и помещаем в него все введённые числа. */
-    Stack stack;
-    stack_init(&stack);
+// Выводим количество чисел, сортируем стек и сохраняем результат
+void process_stack(Stack *stack, char *sorted_filename) {
+    // Выводим количество элементов в стеке
+    printf("В стек добавлено чисел: %d\n", stack->size);
 
-    for (int i = 0; i < size; i++)
-        stack_push(&stack, numbers[i]);
+    // Показываем исходный список
+    print_stack("Исходный ряд: ", stack);
 
-    printf("В стек добавлено чисел: %d\n", stack.size);
+    // Сортируем список методом прямого включения
+    insertion_sort(stack);
 
-    /* Копируем содержимое стека в массив для сортировки. */
-    int *sorted = malloc(size * sizeof(int));
-    if (sorted == NULL) {
-        printf("Ошибка выделения памяти.\n");
-        stack_free(&stack);
-        return;
-    }
+    // Показываем результат сортировки
+    print_stack("После сортировки вставками: ", stack);
 
-    for (int i = 0; i < size; i++)
-        sorted[i] = stack.data[i];
-
-    print_array("Исходный ряд: ", numbers, size);
-
-    insertion_sort(sorted, size);
-    print_array("После сортировки вставками: ", sorted, size);
-
-    if (write_numbers(sorted_filename, sorted, size))
+    // Записываем отсортированный список в файл
+    if (write_numbers(sorted_filename, stack)) {
+        // Сообщаем об успешной записи
         printf("Отсортированный ряд записан в файл %s\n", sorted_filename);
-    else
-        printf("Не удалось записать отсортированный ряд.\n");
-
-    free(sorted);
-    stack_free(&stack);
+    } else {
+        // Сообщаем, если записать результат не удалось
+        printf("Не удалось записать отсортированный ряд\n");
+    }
 }
 
+// Главная функция программы
 int main(int argc, char *argv[]) {
-    int *numbers = NULL;
-    int size = 0;
+    // Создаём переменную стека
+    Stack stack;
 
+    // Инициализируем пустой стек
+    stack_init(&stack);
+
+    // Проверяем, выбран ли режим сравнения сортировок
     if (argc == 2 && strcmp(argv[1], "--bench") == 0) {
+        // Запускаем тестирование скорости сортировок
         run_benchmark();
+
+        // Завершаем программу
         return 0;
     }
 
+    // Проверяем, выбран ли режим чтения чисел из файла
     if (argc == 3 && strcmp(argv[1], "--file") == 0) {
-        if (!read_numbers(argv[2], &numbers, &size)) {
+        // Читаем числа из указанного файла и помещаем их в стек
+        if (!read_numbers(argv[2], &stack)) {
+            // Сообщаем, если файл не удалось прочитать
             printf("Не удалось прочитать файл %s\n", argv[2]);
+
+            // Освобождаем память стека
+            stack_free(&stack);
+
+            // Завершаем программу с ошибкой
             return 1;
         }
 
+        // Создаём строку для имени файла с результатом
         char sorted_filename[512];
-        snprintf(sorted_filename, sizeof(sorted_filename), "%s.sorted", argv[2]);
 
-        process_numbers(numbers, size, sorted_filename);
-        free(numbers);
+        // Формируем имя выходного файла
+        snprintf(sorted_filename, sizeof(sorted_filename),
+                 "%s.sorted", argv[2]);
+
+        // Сортируем числа и записываем результат
+        process_stack(&stack, sorted_filename);
+
+        // Освобождаем память всех узлов списка
+        stack_free(&stack);
+
+        // Завершаем программу
         return 0;
     }
 
+    // Проверяем, не переданы ли неправильные аргументы командной строки
     if (argc != 1) {
+        // Выводим инструкцию по использованию программы
         printf("Использование:\n");
         printf("  ./lab                 - ввод чисел с клавиатуры\n");
         printf("  ./lab --file имя      - чтение чисел из файла\n");
         printf("  ./lab --bench         - сравнение сортировок\n");
+
+        // Освобождаем память стека
+        stack_free(&stack);
+
+        // Завершаем программу с ошибкой
         return 1;
     }
 
-    if (!read_from_keyboard(&numbers, &size))
-        return 1;
+    // Считываем числа с клавиатуры и помещаем их в стек
+    if (!read_from_keyboard(&stack)) {
+        // Освобождаем память, если ввод завершился ошибкой
+        stack_free(&stack);
 
-    if (!write_numbers(INPUT_FILE, numbers, size)) {
-        printf("Не удалось записать исходные числа в %s\n", INPUT_FILE);
-        free(numbers);
+        // Завершаем программу
         return 1;
     }
 
+    // Записываем исходный стек в файл
+    if (!write_numbers(INPUT_FILE, &stack)) {
+        // Сообщаем об ошибке записи
+        printf("Не удалось записать исходные числа в файл %s\n", INPUT_FILE);
+
+        // Освобождаем память стека
+        stack_free(&stack);
+
+        // Завершаем программу с ошибкой
+        return 1;
+    }
+
+    // Подтверждаем, что исходные числа сохранены
     printf("Исходный ряд записан в файл %s\n", INPUT_FILE);
-    process_numbers(numbers, size, SORTED_FILE);
 
-    free(numbers);
+    // Сортируем стек и сохраняем результат
+    process_stack(&stack, SORTED_FILE);
+
+    // Освобождаем память всех элементов списка
+    stack_free(&stack);
+
+    // Успешно завершаем программу
     return 0;
 }
