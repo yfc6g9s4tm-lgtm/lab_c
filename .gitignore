@@ -1,0 +1,7 @@
+*.o
+lab
+benchmark.csv
+test_*.txt
+input.txt
+sorted.txt
+.DS_Store
